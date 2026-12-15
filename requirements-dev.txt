@@ -1,0 +1,6 @@
+# Local development environment: both services + test tooling
+-r controller/requirements.txt
+-r device/requirements.txt
+pytest==9.2.0
+pytest-asyncio==1.5.0
+httpx==0.29.0
