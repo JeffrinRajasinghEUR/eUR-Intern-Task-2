@@ -40,6 +40,7 @@ def seed(reset: bool) -> None:
             if db.scalar(select(Device).where(Device.device_id == dev_id)):
                 continue
             d = Device(device_id=dev_id, management_ip=ip, grpc_port=50051,
+                       model="SimAP-100", firmware_version="1.0.0",
                        health_status=health, sync_status=sync,
                        consecutive_failures=fails, applied_config_version=applied,
                        last_seen=NOW if health == HealthStatus.ONLINE else None)

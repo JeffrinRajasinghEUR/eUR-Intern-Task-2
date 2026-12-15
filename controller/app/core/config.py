@@ -19,6 +19,10 @@ class Settings(BaseSettings):
     # Database (SQLite file; in Docker this path sits on a named volume)
     controller_db_path: str = "./data/controller.db"
 
+    # Device communication: "fake" (in-memory, Day 3-4) or "grpc" (Day 5+)
+    device_client: str = "fake"
+    fake_device_ips: str = "172.28.0.11,172.28.0.12,172.28.0.13,172.28.0.14,172.28.0.15"
+
     # gRPC towards devices
     device_grpc_port: int = 50051
     grpc_connect_timeout_seconds: float = 5.0
@@ -27,6 +31,11 @@ class Settings(BaseSettings):
     echo_interval_seconds: int = 60
     echo_timeout_seconds: float = 5.0
     offline_after_failures: int = 2
+
+
+    @property
+    def fake_device_ip_list(self) -> list[str]:
+        return [ip.strip() for ip in self.fake_device_ips.split(",") if ip.strip()]
 
 
 @lru_cache

@@ -5,7 +5,9 @@ from typing import AsyncIterator
 
 from fastapi import FastAPI
 
+from app.api import devices, health, summary
 from app.core.config import get_settings
+from app.core.errors import register_exception_handlers
 from app.core.logging import setup_logging
 from app.database.session import init_db
 import app.models  # noqa: F401  (registers tables with Base.metadata)
@@ -28,9 +30,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Network Controller", lifespan=lifespan)
-
-
-@app.get("/healthz")
-def healthz() -> dict[str, str]:
-    """Liveness probe used by Docker and the UI."""
-    return {"status": "ok"}
+register_exception_handlers(app)
+app.include_router(health.router)
+app.include_router(devices.router)
+app.include_router(summary.router)
