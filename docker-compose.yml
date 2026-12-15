@@ -1,0 +1,21 @@
+# Services are added as we build them: controller now, devices (Day 4),
+# frontend (Day 7). Values come from .env (see .env.example) with defaults.
+services:
+  controller:
+    build:
+      context: .                      # repo root, so proto/ is reachable later
+      dockerfile: controller/Dockerfile
+    container_name: controller
+    environment:
+      CONTROLLER_PORT: ${CONTROLLER_PORT:-8000}
+    ports:
+      - "${CONTROLLER_PORT:-8000}:${CONTROLLER_PORT:-8000}"   # host:container
+    networks:
+      - netctl
+
+networks:
+  netctl:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${NETWORK_SUBNET:-172.28.0.0/24}
