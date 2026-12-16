@@ -1,4 +1,23 @@
 """Shared fixtures: every test gets a fresh in-memory SQLite database."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def ensure_stubs(target: Path) -> None:
+    """Generate gRPC stubs from proto/device.proto if missing or outdated."""
+    proto = ROOT / "proto" / "device.proto"
+    stub = target / "device_pb2_grpc.py"
+    if not stub.exists() or stub.stat().st_mtime < proto.stat().st_mtime:
+        subprocess.run(["sh", str(ROOT / "scripts" / "gen_protos.sh"), str(target)],
+                       check=True, env={**os.environ, "PYTHON": sys.executable})
+
+
+ensure_stubs(ROOT / "controller" / "app" / "generated")   # before any app import
+
 from collections.abc import Iterator
 
 import pytest

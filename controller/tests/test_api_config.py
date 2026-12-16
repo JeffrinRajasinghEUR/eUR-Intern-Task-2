@@ -170,3 +170,27 @@ def test_omitted_field_is_unchanged_but_null_is_not(api, device):
     put_config(api, {"location": "Lobby", "ssid": "Keep"})
     body = put_config(api, {"ssid": "New"}).json()
     assert body["desired"]["location"] == "Lobby"          # omitted -> unchanged
+
+
+# ------------------------------------------------- non-network device failures
+def test_protocol_error_on_push_marks_out_of_sync_with_reason(api, device, fake_client, monkeypatch):
+    from app.grpc_client.errors import DeviceProtocolError
+
+    async def broken(ip, port, config):
+        raise DeviceProtocolError(f"{ip}:{port}", "INTERNAL: internal device error")
+
+    monkeypatch.setattr(fake_client, "apply_configuration", broken)
+    body = put_config(api, {"ssid": "X"}).json()
+    assert body["sync_status"] == "OUT_OF_SYNC" and body["delivered"] is False
+    assert "INTERNAL" in body["message"] and body["desired_version"] == 1
+
+
+def test_protocol_error_when_reading_live_config_falls_back_to_controller_copy(api, device, fake_client, monkeypatch):
+    from app.grpc_client.errors import DeviceProtocolError
+
+    async def broken(ip, port):
+        raise DeviceProtocolError(f"{ip}:{port}", "INTERNAL: x")
+
+    monkeypatch.setattr(fake_client, "get_configuration", broken)
+    body = api.get("/api/devices/1/config").json()
+    assert body["device_reachable"] is False and body["live"] is None

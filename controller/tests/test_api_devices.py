@@ -138,3 +138,15 @@ def test_device_reporting_invalid_config_gets_clear_502_not_409(api, fake_client
     assert r.status_code == 502
     assert r.json()["error"] == "invalid_device_response"
     assert api.get("/api/devices").json() == []
+
+
+def test_protocol_error_at_onboarding_is_a_clean_502(api, fake_client, monkeypatch):
+    from app.grpc_client.errors import DeviceProtocolError
+
+    async def broken(ip, port):
+        raise DeviceProtocolError(f"{ip}:{port}", "UNIMPLEMENTED: no such method")
+
+    monkeypatch.setattr(fake_client, "get_device_info", broken)
+    r = onboard(api)
+    assert r.status_code == 502 and r.json()["error"] == "invalid_device_response"
+    assert api.get("/api/devices").json() == []
