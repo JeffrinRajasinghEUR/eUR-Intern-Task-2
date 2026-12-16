@@ -72,8 +72,10 @@ class FakeDeviceClient:
         if config.version > dev.config.version:
             dev.config = replace(config)
             dev.applied_log.append(dev.config)
-        # same or older version: keep what we have (idempotent), report it
-        return ApplyResult(True, dev.config.version, "applied")
+            return ApplyResult(True, dev.config.version, "applied")
+        if config.version == dev.config.version:
+            return ApplyResult(True, dev.config.version, "already applied")
+        return ApplyResult(False, dev.config.version, f"stale version {config.version} < {dev.config.version}")
 
     async def get_configuration(self, ip: str, port: int) -> DeviceConfig:
         return self._get(ip, port).config

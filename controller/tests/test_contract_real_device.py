@@ -6,15 +6,23 @@ controller's GrpcDeviceClient against it. Proves both sides agree on device.prot
 import asyncio
 import os
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
 
 import pytest
+from sqlalchemy.orm import sessionmaker
 
+from app.core.config import Settings
+from app.database.base import Base
+from app.database.session import build_engine
 from app.grpc_client.base import DeviceConfig
 from app.grpc_client.errors import DeviceUnreachableError
 from app.grpc_client.grpc_device_client import GrpcDeviceClient
+from app.models import SyncStatus
+from app.repositories.device_repository import DeviceRepository
+from app.services.device_service import DeviceService
 from tests.conftest import ROOT, ensure_stubs
 
 pytestmark = pytest.mark.asyncio
@@ -119,3 +127,49 @@ async def test_stop_then_restart_device_unreachable_then_back_with_data(real_dev
     echo = await client.echo(ip, port)
     assert echo.config_version == 5
     assert (await client.get_configuration(ip, port)).ssid == "Persisted"
+
+
+async def test_reconcile_real_device_after_restart_and_volume_wipe(real_device, client, tmp_path):
+    engine = build_engine(str(tmp_path / "controller.db"))
+    Base.metadata.create_all(engine)
+    session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)()
+    try:
+        service = DeviceService(DeviceRepository(session), client, Settings())
+        device = await service.onboard("127.0.0.1", real_device.port)
+
+        # Stop the real device, edit config -> saved as DEVICE_UNREACHABLE
+        real_device.stop()
+        pending = await service.update_config(device.id, {"ssid": "After-Restart", "vlan_id": 42})
+        assert not pending.delivered
+        assert pending.device.sync_status == SyncStatus.DEVICE_UNREACHABLE
+        assert pending.device.configuration.config_version == 1
+        assert pending.device.applied_config_version == 0
+
+        # Restart the real device and reconcile -> device DB receives v1
+        real_device.start()
+        healed = await service.reconcile(device.id)
+        assert healed is not None and healed.delivered is True
+        assert healed.device.sync_status == SyncStatus.SYNCED
+        assert healed.device.applied_config_version == 1
+
+        with sqlite3.connect(real_device.db) as conn:
+            row = conn.execute("SELECT config_version, ssid, vlan_id FROM applied_config").fetchone()
+        assert row == (1, "After-Restart", 42)
+        assert await service.reconcile(device.id) is None
+
+        # Simulate a wiped device volume (fresh v0 DB); echo detects drift and reconcile restores v1
+        real_device.stop()
+        os.remove(real_device.db)
+        real_device.start()
+        echo = await client.echo("127.0.0.1", real_device.port)
+        assert echo.config_version == 0
+
+        restored = await service.reconcile(device.id, reported_version=echo.config_version)
+        assert restored is not None and restored.delivered is True
+        assert restored.device.sync_status == SyncStatus.SYNCED
+        with sqlite3.connect(real_device.db) as conn:
+            row = conn.execute("SELECT config_version, ssid, vlan_id FROM applied_config").fetchone()
+        assert row == (1, "After-Restart", 42)
+    finally:
+        session.close()
+        engine.dispose()
