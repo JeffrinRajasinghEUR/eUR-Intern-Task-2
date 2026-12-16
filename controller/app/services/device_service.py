@@ -20,7 +20,7 @@ from app.core.errors import (ConflictError, DeviceUnreachableAppError,
                              InvalidDeviceResponseError, NotFoundError)
 from app.core.locks import device_lock
 from app.grpc_client.base import DeviceClient, DeviceConfig, DeviceInfo
-from app.grpc_client.errors import DeviceUnreachableError
+from app.grpc_client.errors import DeviceProtocolError, DeviceUnreachableError
 from app.models import (Device, DeviceConfiguration, DeviceStatusHistory,
                         HealthStatus, SyncStatus)
 from app.models.device import utcnow
@@ -118,6 +118,9 @@ class DeviceService:
                 f"Could not reach a device at {ip}:{port} ({exc.reason}). "
                 "Check the IP address and that the device is running."
             ) from exc
+        except DeviceProtocolError as exc:
+            logger.warning("onboarding failed: device error", extra={"management_ip": ip})
+            raise InvalidDeviceResponseError(f"Device at {ip}:{port} answered with an error: {exc.reason}") from exc
         return await self._db(self._register, ip, port, info)
 
     def _assert_ip_free(self, ip: str) -> None:
@@ -181,6 +184,10 @@ class DeviceService:
                     f"Saved as version {staged.payload.version}, but the device is unreachable "
                     f"({exc.reason}). It will be pushed when the device is back."
                 )
+            except DeviceProtocolError as exc:
+                outcome, message = SyncStatus.OUT_OF_SYNC, (
+                    f"Saved as version {staged.payload.version}, but the device returned an error: {exc.reason}"
+                )
             else:
                 applied_version = ack.applied_version
                 if ack.success and ack.applied_version == staged.payload.version:
@@ -228,6 +235,6 @@ class DeviceService:
         ip, port = device.management_ip, device.grpc_port
         try:
             live = await self.client.get_configuration(ip, port)
-        except DeviceUnreachableError:
+        except (DeviceUnreachableError, DeviceProtocolError):
             live = None
         return ConfigView(device, live)

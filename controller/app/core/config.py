@@ -19,13 +19,13 @@ class Settings(BaseSettings):
     # Database (SQLite file; in Docker this path sits on a named volume)
     controller_db_path: str = "./data/controller.db"
 
-    # Device communication: "fake" (in-memory, Day 3-4) or "grpc" (Day 5+)
-    device_client: str = "fake"
+    # Device communication: "grpc" (real devices) or "fake" (in-memory, for dev/tests)
+    device_client: str = "grpc"
     fake_device_ips: str = "172.28.0.11,172.28.0.12,172.28.0.13,172.28.0.14,172.28.0.15"
 
     # gRPC towards devices
     device_grpc_port: int = 50051
-    grpc_connect_timeout_seconds: float = 5.0
+    grpc_connect_timeout_seconds: float = 5.0   # deadline for info/apply/get RPCs
 
     # Health monitoring
     echo_interval_seconds: int = 60
