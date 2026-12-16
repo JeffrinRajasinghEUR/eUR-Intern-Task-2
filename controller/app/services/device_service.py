@@ -54,13 +54,12 @@ class ConfigView:
 
 
 @dataclass
-class _Staged:
-    """Snapshot taken inside the staging transaction (safe to use after it ends)."""
+class _PushTarget:
+    """Snapshot taken inside a short DB transaction (safe to use after it ends)."""
 
-    changed: bool
-    ip: str = ""
-    port: int = 0
-    payload: DeviceConfig | None = None
+    ip: str
+    port: int
+    payload: DeviceConfig
 
 
 class DeviceService:
@@ -167,56 +166,98 @@ class DeviceService:
     # ========================================================= configuration
     async def update_config(self, pk: int, changes: dict[str, Any]) -> ConfigUpdateResult:
         async with device_lock(pk):
-            staged = await self._db(self._stage_change, pk, changes)
-            if not staged.changed:
+            target = await self._db(self._stage_change, pk, changes)
+            if target is None:
                 device = await self._db(self.get_device, pk)
                 return ConfigUpdateResult(
                     device, device.sync_status == SyncStatus.SYNCED, "No changes: values already match the desired configuration"
                 )
+            return await self._push_and_record(pk, target)
 
-            # Network step: no DB transaction is open here.
-            outcome: SyncStatus
-            applied_version: int | None = None
+    async def reconcile(self, pk: int, reported_version: int | None = None) -> ConfigUpdateResult | None:
+        """Bring an out-of-sync or drifted device in line with the desired config.
+
+        Returns None when the device is missing or already synced at the desired version.
+        """
+        async with device_lock(pk):
+            target = await self._db(self._prepare_reconcile, pk, reported_version)
+            if target is None:
+                return None
             try:
-                ack = await self.client.apply_configuration(staged.ip, staged.port, staged.payload)
-            except DeviceUnreachableError as exc:
-                outcome, message = SyncStatus.DEVICE_UNREACHABLE, (
-                    f"Saved as version {staged.payload.version}, but the device is unreachable "
-                    f"({exc.reason}). It will be pushed when the device is back."
-                )
-            except DeviceProtocolError as exc:
-                outcome, message = SyncStatus.OUT_OF_SYNC, (
-                    f"Saved as version {staged.payload.version}, but the device returned an error: {exc.reason}"
-                )
-            else:
-                applied_version = ack.applied_version
-                if ack.success and ack.applied_version == staged.payload.version:
-                    outcome, message = SyncStatus.SYNCED, f"Version {ack.applied_version} applied by the device"
-                else:
-                    outcome, message = SyncStatus.OUT_OF_SYNC, (
-                        f"Saved as version {staged.payload.version}, but the device did not apply it: "
-                        f"{ack.message or 'version mismatch'}"
-                    )
-            device = await self._db(self._record_push_outcome, pk, outcome, applied_version)
-            logger.info(
-                "configuration push finished",
-                extra={"device_id": device.device_id, "status": outcome.value},
-            )
-            return ConfigUpdateResult(device, outcome == SyncStatus.SYNCED, message)
+                return await self._push_and_record(pk, target)
+            except NotFoundError:
+                logger.info("device removed during reconciliation", extra={"status": "deleted"})
+                return None
 
-    def _stage_change(self, pk: int, changes: dict[str, Any]) -> _Staged:
+    async def _push_and_record(self, pk: int, target: _PushTarget) -> ConfigUpdateResult:
+        """Push a staged/desired payload over gRPC (no DB tx open) and persist the outcome."""
+        outcome: SyncStatus
+        applied_version: int | None = None
+        try:
+            ack = await self.client.apply_configuration(target.ip, target.port, target.payload)
+        except DeviceUnreachableError as exc:
+            outcome, message = SyncStatus.DEVICE_UNREACHABLE, (
+                f"Saved as version {target.payload.version}, but the device is unreachable "
+                f"({exc.reason}). It will be pushed when the device is back."
+            )
+        except DeviceProtocolError as exc:
+            outcome, message = SyncStatus.OUT_OF_SYNC, (
+                f"Saved as version {target.payload.version}, but the device returned an error: {exc.reason}"
+            )
+        else:
+            applied_version = ack.applied_version
+            if ack.success and ack.applied_version == target.payload.version:
+                outcome, message = SyncStatus.SYNCED, f"Version {ack.applied_version} applied by the device"
+            else:
+                outcome, message = SyncStatus.OUT_OF_SYNC, (
+                    f"Saved as version {target.payload.version}, but the device did not apply it: "
+                    f"{ack.message or 'version mismatch'}"
+                )
+        device = await self._db(self._record_push_outcome, pk, outcome, applied_version)
+        extra = {"device_id": device.device_id, "status": outcome.value}
+        if outcome == SyncStatus.OUT_OF_SYNC:
+            logger.warning("configuration push out of sync: %s", message, extra=extra)
+        elif outcome == SyncStatus.DEVICE_UNREACHABLE:
+            logger.warning("configuration push unreachable: %s", message, extra=extra)
+        else:
+            logger.info("configuration push finished", extra=extra)
+        return ConfigUpdateResult(device, outcome == SyncStatus.SYNCED, message)
+
+    def _stage_change(self, pk: int, changes: dict[str, Any]) -> _PushTarget | None:
         """Save the desired config + new version BEFORE contacting the device."""
         device = self.get_device(pk)
         cfg = device.configuration
         diff = {k: v for k, v in changes.items() if getattr(cfg, f"desired_{k}") != v}
         if not diff:
-            return _Staged(changed=False)
+            return None
         for name, value in diff.items():
             setattr(cfg, f"desired_{name}", value)
         cfg.config_version += 1
         device.sync_status = SyncStatus.OUT_OF_SYNC  # true until the device acknowledges
         self.repo.commit()
-        return _Staged(True, device.management_ip, device.grpc_port, _to_device_config(cfg))
+        return _PushTarget(device.management_ip, device.grpc_port, _to_device_config(cfg))
+
+    def _prepare_reconcile(self, pk: int, reported_version: int | None = None) -> _PushTarget | None:
+        """Detect version drift from an Echo reply and decide whether a push is needed."""
+        device = self.repo.get(pk)
+        if device is None:
+            return None
+        cfg = device.configuration
+        if reported_version is not None and reported_version != cfg.config_version:
+            if device.sync_status == SyncStatus.SYNCED or device.applied_config_version != reported_version:
+                logger.warning(
+                    "configuration drift detected: desired=%s reported=%s",
+                    cfg.config_version,
+                    reported_version,
+                    extra={"device_id": device.device_id, "status": SyncStatus.OUT_OF_SYNC.value},
+                )
+            device.sync_status = SyncStatus.OUT_OF_SYNC
+            device.applied_config_version = reported_version
+            self.repo.commit()
+
+        if cfg.config_version == device.applied_config_version and device.sync_status == SyncStatus.SYNCED:
+            return None
+        return _PushTarget(device.management_ip, device.grpc_port, _to_device_config(cfg))
 
     def _record_push_outcome(self, pk: int, outcome: SyncStatus, applied_version: int | None) -> Device:
         device = self.repo.get(pk)
