@@ -1,0 +1,80 @@
+// Shared contract between the controller (gRPC client) and every simulated
+// device (gRPC server). Only this file is committed; Python stubs are generated
+// at build time (see scripts/gen_protos.sh).
+syntax = "proto3";
+
+package netctl.device.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service DeviceService {
+  // Identity and details; used at onboarding.
+  rpc GetDeviceInfo (GetDeviceInfoRequest) returns (GetDeviceInfoResponse);
+  // Push a full configuration at a given version.
+  rpc ApplyConfiguration (ApplyConfigurationRequest) returns (ApplyConfigurationResponse);
+  // Read back what the device has actually applied.
+  rpc GetConfiguration (GetConfigurationRequest) returns (GetConfigurationResponse);
+  // Periodic health check.
+  rpc Echo (EchoRequest) returns (EchoResponse);
+}
+
+// The editable configuration. Fields are `optional` so "not set / cleared"
+// (field absent) is distinguishable from an empty value.
+message DeviceConfig {
+  optional string device_name = 1;
+  optional string mac_address = 2;
+  optional string ssid = 3;
+  optional int32 vlan_id = 4;
+  optional string location = 5;
+  optional string device_type = 6;
+}
+
+message GetDeviceInfoRequest {}
+
+message GetDeviceInfoResponse {
+  string device_id = 1;          // the DEVICE_ID the container was started with
+  string model = 2;
+  string firmware_version = 3;
+  int64 uptime_seconds = 4;
+  int64 config_version = 5;      // version currently applied
+  DeviceConfig config = 6;       // configuration currently applied
+}
+
+message ApplyConfigurationRequest {
+  int64 config_version = 1;      // controller's monotonically increasing version
+  DeviceConfig config = 2;       // the complete desired configuration
+}
+
+enum AckStatus {
+  ACK_STATUS_UNSPECIFIED = 0;
+  APPLIED = 1;          // new version stored
+  ALREADY_APPLIED = 2;  // same version already held: no-op (idempotent)
+  STALE_VERSION = 3;    // older than what the device holds: rejected
+  INVALID_CONFIG = 4;   // failed device-side validation: rejected
+}
+
+message ApplyConfigurationResponse {
+  AckStatus status = 1;
+  int64 applied_version = 2;     // the version the device holds AFTER this call
+  string message = 3;            // human-readable detail / error text
+}
+
+message GetConfigurationRequest {}
+
+message GetConfigurationResponse {
+  int64 config_version = 1;
+  DeviceConfig config = 2;
+  google.protobuf.Timestamp last_updated = 3;
+}
+
+message EchoRequest {
+  string message = 1;
+  google.protobuf.Timestamp sent_at = 2;
+}
+
+message EchoResponse {
+  string message = 1;            // echoed back
+  string device_id = 2;
+  int64 config_version = 3;      // lets the controller spot drift without another RPC
+  google.protobuf.Timestamp received_at = 4;
+}
