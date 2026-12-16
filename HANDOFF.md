@@ -18,18 +18,16 @@ Work is organised by **module** (the user dislikes a day-by-day plan; do not rei
 | 2 | Controller REST API: validation, services, repository, errors | **Done, tested** |
 | 3 | Device service: `device.proto`, device SQLite, gRPC server, 5 containers | **Done, tested** |
 | 4 | Real gRPC client in the controller, real onboarding and config push | **Done, tested** |
-| **5** | **Configuration sync + automatic reconciliation** | **NEXT** |
-| 6 | Health monitoring: echo every 60 s, online/offline, history | Not started |
+| 5 | Configuration sync + automatic reconciliation | **Done, tested** |
+| **6** | **Health monitoring: echo every 60 s, online/offline, history** | **NEXT** |
 | 7 | React frontend (+ nginx container) | Not started (only the Vite scaffold exists) |
 | 8 | Compose integration, end-to-end tests, final docs, demo | Not started |
 
-Tests: **controller 90 passed, device 35 passed** (run separately, see section 4).
+Tests: **controller 100 passed, device 35 passed** (run separately, see section 4).
 Docker: controller + 5 devices run and are healthy; databases are in a pristine state (0 registered devices,
 every device at config version 0).
 
-**Git state (important):** 4 commits on `main`, all pushed. Modules 3 and 4 (about 34 files: `proto/`, `scripts/`,
-`device/`, controller gRPC client, tests, docs) are **uncommitted**. First action: review `git status`, then commit
-them in small conventional commits (suggested sequence in section 12). The user performs `git push` themselves
+**Git state (important):** Modules 1–5 committed on `main`. The user performs `git push` themselves
 (HTTPS token); never push without being asked and never rewrite pushed history.
 
 ---
@@ -69,7 +67,7 @@ Task 2 from the user's team leader. Hard requirements:
 | 6 | Configure SSID/VLAN via React | API done; UI missing |
 | 7 | Config reaches the correct device via gRPC | **Done** (verified: only the target changed) |
 | 8 | Persisted in both SQLite DBs | **Done** (verified) |
-| 9 | Versions and sync status | Done for the push path; reconciliation missing (module 5) |
+| 9 | Versions and sync status | **Done** (`DeviceService.reconcile` + drift detection); periodic trigger in module 6 |
 | 10 | Observe periodic Echo | Not done (module 6) |
 | 11-12 | Stop a device; OFFLINE after 2 failed checks | Not done (module 6) |
 | 13-15 | Restart; back ONLINE; auto re-sync | Not done (modules 5 and 6) |
