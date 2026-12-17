@@ -21,7 +21,13 @@ services:
     environment:
       CONTROLLER_PORT: ${CONTROLLER_PORT:-8000}
       CONTROLLER_DB_PATH: ${CONTROLLER_DB_PATH:-/data/controller.db}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
       DEVICE_CLIENT: ${DEVICE_CLIENT:-grpc}   # grpc = real devices; fake = in-memory (dev/tests)
+      DEVICE_GRPC_PORT: ${DEVICE_GRPC_PORT:-50051}
+      GRPC_CONNECT_TIMEOUT_SECONDS: ${GRPC_CONNECT_TIMEOUT_SECONDS:-5}
+      ECHO_INTERVAL_SECONDS: ${ECHO_INTERVAL_SECONDS:-60}
+      ECHO_TIMEOUT_SECONDS: ${ECHO_TIMEOUT_SECONDS:-5}
+      OFFLINE_AFTER_FAILURES: ${OFFLINE_AFTER_FAILURES:-2}
     ports:
       - "${CONTROLLER_PORT:-8000}:${CONTROLLER_PORT:-8000}"   # host:container
     volumes:
