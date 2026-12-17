@@ -1,5 +1,5 @@
-# Controller + five simulated devices on one dedicated bridge network.
-# Frontend is added with the React module. Values come from .env (see .env.example).
+# Controller, React/nginx UI, and five simulated devices on one dedicated bridge network.
+# Values come from .env (see .env.example).
 
 x-device: &device
   image: netctl-device:latest          # all five containers share ONE image
@@ -32,6 +32,19 @@ services:
       - "${CONTROLLER_PORT:-8000}:${CONTROLLER_PORT:-8000}"   # host:container
     volumes:
       - controller-data:/data         # SQLite file survives container recreation
+    networks:
+      - netctl
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-3000}:80"
+    depends_on:
+      - controller
     networks:
       - netctl
 
