@@ -15,8 +15,8 @@ Built module by module. Detailed notes live in [docs/](docs/). Full project stat
 | 4 | gRPC client in the controller and real device onboarding, 90 controller tests | Done ([notes](docs/modules/grpc-client.md)) |
 | 5 | Configuration sync and automatic reconciliation, 100 controller tests | Done ([notes](docs/modules/reconciliation.md)) |
 | 6 | Health monitoring: echo every 60s, online/offline, history, 109 controller tests | Done ([notes](docs/modules/health-monitoring.md)) |
-| 7 | React frontend | Next |
-| 8 | Compose integration, end-to-end tests, docs, demo | Not started |
+| 7 | React frontend + nginx container, 11 vitest tests | Done ([notes](docs/modules/react-frontend.md)) |
+| 8 | Compose integration, end-to-end tests, docs, demo | Next |
 
 Foundations from the first phase: [Day 1 log](docs/daily/Day1.md).
 
@@ -26,14 +26,16 @@ Foundations from the first phase: [Day 1 log](docs/daily/Day1.md).
     cd frontend && npm install
 
 ## Run
-    docker compose up --build -d        # controller + 5 devices
-    docker compose ps                   # devices report (healthy)
+    docker compose up --build -d        # frontend (:3000) + controller (:8000) + 5 devices
+    docker compose ps                   # 5 devices report (healthy)
+    open http://localhost:3000          # React dashboard
     docker compose logs -f controller   # live logs; also: docker logs ap-001
     docker compose down                 # stop (add -v to also delete the data volumes)
 
 ## Tests
     cd controller && python -m pytest -q   # 109 tests (includes contract tests against the real device program)
     cd device && python -m pytest -q       # 35 tests (stubs are generated automatically)
+    cd frontend && npm test && npm run lint # 11 vitest tests + oxlint
 
 ## Known limitations
 - **No database migrations.** Tables are created with `create_all()`, which does not alter existing tables.

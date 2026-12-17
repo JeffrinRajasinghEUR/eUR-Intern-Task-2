@@ -20,13 +20,14 @@ Work is organised by **module** (the user dislikes a day-by-day plan; do not rei
 | 4 | Real gRPC client in the controller, real onboarding and config push | **Done, tested** |
 | 5 | Configuration sync + automatic reconciliation | **Done, tested** |
 | 6 | Health monitoring: echo every 60 s, online/offline, history | **Done, tested** |
-| **7** | **React frontend (+ nginx container)** | **NEXT** |
-| 8 | Compose integration, end-to-end tests, final docs, demo | Not started |
+| 7 | React frontend (+ nginx container) | **Done, tested** |
+| **8** | **Compose integration, end-to-end tests, final docs, demo** | **NEXT** |
 
-Tests: **controller 109 passed, device 35 passed** (run separately, see section 4).
-Docker: Compose file updated for monitoring env vars; live Compose run pending Docker Desktop start.
+Tests: **controller 109 passed, device 35 passed, frontend 11 passed** (run separately, see section 4).
+Docker: all 7 containers (`frontend`, `controller`, `ap-001`–`ap-005`) running and healthy at `:3000` / `:8000`;
+databases are in a pristine state (0 registered devices, every device at config version 0).
 
-**Git state (important):** Modules 1–6 committed on `main`. The user performs `git push` themselves
+**Git state (important):** Modules 1–7 committed on `main`. The user performs `git push` themselves
 (HTTPS token); never push without being asked and never rewrite pushed history.
 
 ---
@@ -58,12 +59,12 @@ Task 2 from the user's team leader. Hard requirements:
 
 | # | Step | Status |
 |---|------|--------|
-| 1 | Launch controller, UI, five devices | controller + devices yes; UI no |
-| 2 | Onboard all five by IP | **Done via REST** (verified); UI missing |
-| 3 | Nonexistent IP fails gracefully | **Done** (502 in ~3 s) |
+| 1 | Launch controller, UI, five devices | **Done** (`frontend` :3000 + `controller` :8000 + 5 devices healthy) |
+| 2 | Onboard all five by IP | **Done via REST + UI built**; E2E check in module 8 |
+| 3 | Nonexistent IP fails gracefully | **Done** (502 in ~3 s; UI modal shows error) |
 | 4 | Duplicate onboarding -> 409 | **Done** |
 | 5 | Device info visible in controller SQLite | **Done** (verified with `docker exec`) |
-| 6 | Configure SSID/VLAN via React | API done; UI missing |
+| 6 | Configure SSID/VLAN via React | **Done** (UI form + REST wired; E2E walkthrough in module 8) |
 | 7 | Config reaches the correct device via gRPC | **Done** (verified: only the target changed) |
 | 8 | Persisted in both SQLite DBs | **Done** (verified) |
 | 9 | Versions and sync status | **Done** (`DeviceService.reconcile` + drift detection + echo trigger) |
