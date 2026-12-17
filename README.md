@@ -14,8 +14,8 @@ Built module by module. Detailed notes live in [docs/](docs/). Full project stat
 | 3 | Device service: proto, device SQLite, gRPC server, 5 containers, 35 tests | Done ([notes](docs/modules/device-service.md)) |
 | 4 | gRPC client in the controller and real device onboarding, 90 controller tests | Done ([notes](docs/modules/grpc-client.md)) |
 | 5 | Configuration sync and automatic reconciliation, 100 controller tests | Done ([notes](docs/modules/reconciliation.md)) |
-| 6 | Health monitoring: echo every 60s, online/offline, history | Next |
-| 7 | React frontend | Not started |
+| 6 | Health monitoring: echo every 60s, online/offline, history, 109 controller tests | Done ([notes](docs/modules/health-monitoring.md)) |
+| 7 | React frontend | Next |
 | 8 | Compose integration, end-to-end tests, docs, demo | Not started |
 
 Foundations from the first phase: [Day 1 log](docs/daily/Day1.md).
@@ -32,7 +32,7 @@ Foundations from the first phase: [Day 1 log](docs/daily/Day1.md).
     docker compose down                 # stop (add -v to also delete the data volumes)
 
 ## Tests
-    cd controller && python -m pytest -q   # 100 tests (includes contract tests against the real device program)
+    cd controller && python -m pytest -q   # 109 tests (includes contract tests against the real device program)
     cd device && python -m pytest -q       # 35 tests (stubs are generated automatically)
 
 ## Known limitations

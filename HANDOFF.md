@@ -19,15 +19,14 @@ Work is organised by **module** (the user dislikes a day-by-day plan; do not rei
 | 3 | Device service: `device.proto`, device SQLite, gRPC server, 5 containers | **Done, tested** |
 | 4 | Real gRPC client in the controller, real onboarding and config push | **Done, tested** |
 | 5 | Configuration sync + automatic reconciliation | **Done, tested** |
-| **6** | **Health monitoring: echo every 60 s, online/offline, history** | **NEXT** |
-| 7 | React frontend (+ nginx container) | Not started (only the Vite scaffold exists) |
+| 6 | Health monitoring: echo every 60 s, online/offline, history | **Done, tested** |
+| **7** | **React frontend (+ nginx container)** | **NEXT** |
 | 8 | Compose integration, end-to-end tests, final docs, demo | Not started |
 
-Tests: **controller 100 passed, device 35 passed** (run separately, see section 4).
-Docker: controller + 5 devices run and are healthy; databases are in a pristine state (0 registered devices,
-every device at config version 0).
+Tests: **controller 109 passed, device 35 passed** (run separately, see section 4).
+Docker: Compose file updated for monitoring env vars; live Compose run pending Docker Desktop start.
 
-**Git state (important):** Modules 1–5 committed on `main`. The user performs `git push` themselves
+**Git state (important):** Modules 1–6 committed on `main`. The user performs `git push` themselves
 (HTTPS token); never push without being asked and never rewrite pushed history.
 
 ---
@@ -67,11 +66,11 @@ Task 2 from the user's team leader. Hard requirements:
 | 6 | Configure SSID/VLAN via React | API done; UI missing |
 | 7 | Config reaches the correct device via gRPC | **Done** (verified: only the target changed) |
 | 8 | Persisted in both SQLite DBs | **Done** (verified) |
-| 9 | Versions and sync status | **Done** (`DeviceService.reconcile` + drift detection); periodic trigger in module 6 |
-| 10 | Observe periodic Echo | Not done (module 6) |
-| 11-12 | Stop a device; OFFLINE after 2 failed checks | Not done (module 6) |
-| 13-15 | Restart; back ONLINE; auto re-sync | Not done (modules 5 and 6) |
-| 16 | Inspect status history | Only the "onboarded" row today (module 6) |
+| 9 | Versions and sync status | **Done** (`DeviceService.reconcile` + drift detection + echo trigger) |
+| 10 | Observe periodic Echo | **Implemented** (`HealthMonitor` + INFO echo logs); verify live with `docker compose up --build` |
+| 11-12 | Stop a device; OFFLINE after 2 failed checks | **Done** (verified in unit + real-device subprocess tests); live Compose check pending |
+| 13-15 | Restart; back ONLINE; auto re-sync | **Done** (verified in unit + real-device subprocess tests); live Compose check pending |
+| 16 | Inspect status history | **Done** (transitions recorded on ONLINE/OFFLINE changes without duplicates) |
 | 17 | Data persists across restarts | **Done** for both sides (verified) |
 | 18 | Clean Git history | In progress |
 
@@ -139,8 +138,8 @@ Environment variables (see `.env.example`; every value has a default in code and
 default, `fake` for dev/tests), `DEVICE_GRPC_PORT`, `ECHO_INTERVAL_SECONDS` (60), `ECHO_TIMEOUT_SECONDS` (5),
 `GRPC_CONNECT_TIMEOUT_SECONDS` (5, deadline for info/apply/get RPCs), `OFFLINE_AFTER_FAILURES` (2). Device-only:
 `DEVICE_ID` (required), `DEVICE_DB_PATH`, `DEVICE_MODEL`, `DEVICE_FIRMWARE`, `DEVICE_MAC`, `GRPC_MAX_WORKERS`.
-`ECHO_INTERVAL_SECONDS`, `ECHO_TIMEOUT_SECONDS` and `OFFLINE_AFTER_FAILURES` exist in settings and `.env.example` but
-**nothing consumes them yet** (module 6). Note `docker-compose.yml` does not pass them to the controller yet.
+`ECHO_INTERVAL_SECONDS`, `ECHO_TIMEOUT_SECONDS` and `OFFLINE_AFTER_FAILURES` are consumed by `HealthMonitor` and
+passed through `docker-compose.yml`.
 
 ---
 
