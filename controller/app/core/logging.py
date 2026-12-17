@@ -14,7 +14,7 @@ class JsonFormatter(logging.Formatter):
             "message": record.getMessage(),
         }
         # Extra context passed as logger.info("msg", extra={"device_id": ...})
-        for key in ("device_id", "management_ip", "status"):
+        for key in ("device_id", "management_ip", "status", "config_version"):
             if hasattr(record, key):
                 payload[key] = getattr(record, key)
         if record.exc_info:

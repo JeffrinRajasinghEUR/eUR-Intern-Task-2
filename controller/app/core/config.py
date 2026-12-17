@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     grpc_connect_timeout_seconds: float = 5.0   # deadline for info/apply/get RPCs
 
     # Health monitoring
-    echo_interval_seconds: int = 60
+    echo_interval_seconds: float = 60.0
     echo_timeout_seconds: float = 5.0
     offline_after_failures: int = 2
 
