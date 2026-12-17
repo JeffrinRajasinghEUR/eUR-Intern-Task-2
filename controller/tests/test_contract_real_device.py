@@ -20,9 +20,10 @@ from app.database.session import build_engine
 from app.grpc_client.base import DeviceConfig
 from app.grpc_client.errors import DeviceUnreachableError
 from app.grpc_client.grpc_device_client import GrpcDeviceClient
-from app.models import SyncStatus
+from app.models import HealthStatus, SyncStatus
 from app.repositories.device_repository import DeviceRepository
 from app.services.device_service import DeviceService
+from app.services.health_monitor import HealthMonitor
 from tests.conftest import ROOT, ensure_stubs
 
 pytestmark = pytest.mark.asyncio
@@ -173,3 +174,63 @@ async def test_reconcile_real_device_after_restart_and_volume_wipe(real_device, 
     finally:
         session.close()
         engine.dispose()
+
+
+async def test_health_monitor_real_device_offline_and_auto_reconcile(real_device, client, tmp_path):
+    engine = build_engine(str(tmp_path / "monitor_contract.db"))
+    Base.metadata.create_all(engine)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    settings = Settings(echo_timeout_seconds=0.5, offline_after_failures=2)
+    monitor = HealthMonitor(factory, client, settings)
+
+    db = factory()
+    try:
+        service = DeviceService(DeviceRepository(db), client, settings)
+        device = await service.onboard("127.0.0.1", real_device.port)
+
+        # Stop the device and save a pending config while it is down
+        real_device.stop()
+        await service.update_config(device.id, {"ssid": "Auto-Synced", "vlan_id": 77})
+    finally:
+        db.close()
+
+    # 1st failed echo keeps ONLINE
+    await monitor.run_cycle()
+    db = factory()
+    try:
+        d = DeviceRepository(db).get(device.id)
+        assert d.health_status == HealthStatus.ONLINE and d.consecutive_failures == 1
+    finally:
+        db.close()
+
+    # 2nd failed echo marks OFFLINE
+    await monitor.run_cycle()
+    db = factory()
+    try:
+        d = DeviceRepository(db).get(device.id)
+        assert d.health_status == HealthStatus.OFFLINE and d.consecutive_failures == 2
+        assert d.sync_status == SyncStatus.DEVICE_UNREACHABLE
+    finally:
+        db.close()
+
+    # Restart device -> next echo restores ONLINE and pushes pending config to device DB
+    real_device.start()
+    await monitor.run_cycle()
+    db = factory()
+    try:
+        repo = DeviceRepository(db)
+        d = repo.get(device.id)
+        assert d.health_status == HealthStatus.ONLINE and d.consecutive_failures == 0
+        assert d.sync_status == SyncStatus.SYNCED and d.applied_config_version == 1
+        assert [h.current_status for h in repo.history(device.id, 10, 0)] == [
+            HealthStatus.ONLINE,
+            HealthStatus.OFFLINE,
+            HealthStatus.ONLINE,
+        ]
+    finally:
+        db.close()
+
+    with sqlite3.connect(real_device.db) as conn:
+        row = conn.execute("SELECT config_version, ssid, vlan_id FROM applied_config").fetchone()
+    assert row == (1, "Auto-Synced", 77)
+    engine.dispose()
