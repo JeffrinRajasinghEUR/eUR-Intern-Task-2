@@ -21,13 +21,13 @@ Work is organised by **module** (the user dislikes a day-by-day plan; do not rei
 | 5 | Configuration sync + automatic reconciliation | **Done, tested** |
 | 6 | Health monitoring: echo every 60 s, online/offline, history | **Done, tested** |
 | 7 | React frontend (+ nginx container) | **Done, tested** |
-| **8** | **Compose integration, end-to-end tests, final docs, demo** | **NEXT** |
+| 8 | Compose integration, end-to-end tests, final docs, demo | **Done, tested** |
 
-Tests: **controller 109 passed, device 35 passed, frontend 11 passed** (run separately, see section 4).
+Tests: **controller 109 passed, device 35 passed, frontend 11 passed, E2E 1 passed** (run separately, see section 4).
 Docker: all 7 containers (`frontend`, `controller`, `ap-001`–`ap-005`) running and healthy at `:3000` / `:8000`;
 databases are in a pristine state (0 registered devices, every device at config version 0).
 
-**Git state (important):** Modules 1–7 committed on `main`. The user performs `git push` themselves
+**Git state (important):** Modules 1–8 committed on `main`. The user performs `git push` themselves
 (HTTPS token); never push without being asked and never rewrite pushed history.
 
 ---
@@ -60,20 +60,20 @@ Task 2 from the user's team leader. Hard requirements:
 | # | Step | Status |
 |---|------|--------|
 | 1 | Launch controller, UI, five devices | **Done** (`frontend` :3000 + `controller` :8000 + 5 devices healthy) |
-| 2 | Onboard all five by IP | **Done via REST + UI built**; E2E check in module 8 |
-| 3 | Nonexistent IP fails gracefully | **Done** (502 in ~3 s; UI modal shows error) |
-| 4 | Duplicate onboarding -> 409 | **Done** |
-| 5 | Device info visible in controller SQLite | **Done** (verified with `docker exec`) |
-| 6 | Configure SSID/VLAN via React | **Done** (UI form + REST wired; E2E walkthrough in module 8) |
-| 7 | Config reaches the correct device via gRPC | **Done** (verified: only the target changed) |
-| 8 | Persisted in both SQLite DBs | **Done** (verified) |
-| 9 | Versions and sync status | **Done** (`DeviceService.reconcile` + drift detection + echo trigger) |
-| 10 | Observe periodic Echo | **Implemented** (`HealthMonitor` + INFO echo logs); verify live with `docker compose up --build` |
-| 11-12 | Stop a device; OFFLINE after 2 failed checks | **Done** (verified in unit + real-device subprocess tests); live Compose check pending |
-| 13-15 | Restart; back ONLINE; auto re-sync | **Done** (verified in unit + real-device subprocess tests); live Compose check pending |
-| 16 | Inspect status history | **Done** (transitions recorded on ONLINE/OFFLINE changes without duplicates) |
-| 17 | Data persists across restarts | **Done** for both sides (verified) |
-| 18 | Clean Git history | In progress |
+| 2 | Onboard all five by IP | **Done** (verified E2E via nginx + UI built) |
+| 3 | Nonexistent IP fails gracefully | **Done** (502 in ~3 s; verified E2E + UI) |
+| 4 | Duplicate onboarding -> 409 | **Done** (verified E2E) |
+| 5 | Device info visible in controller SQLite | **Done** (verified E2E with `docker exec`) |
+| 6 | Configure SSID/VLAN via React | **Done** (UI form + REST + E2E verified) |
+| 7 | Config reaches the correct device via gRPC | **Done** (verified E2E: only the target changed) |
+| 8 | Persisted in both SQLite DBs | **Done** (verified E2E) |
+| 9 | Versions and sync status | **Done** (verified E2E) |
+| 10 | Observe periodic Echo | **Done** (verified E2E in controller + device logs) |
+| 11-12 | Stop a device; OFFLINE after 2 failed checks | **Done** (verified E2E against `docker stop ap-003`) |
+| 13-15 | Restart; back ONLINE; auto re-sync | **Done** (verified E2E against `docker start ap-003`) |
+| 16 | Inspect status history | **Done** (verified E2E: ONLINE -> OFFLINE -> ONLINE) |
+| 17 | Data persists across restarts | **Done** (verified E2E with `docker compose restart`) |
+| 18 | Clean Git history | **Done** |
 
 ---
 
