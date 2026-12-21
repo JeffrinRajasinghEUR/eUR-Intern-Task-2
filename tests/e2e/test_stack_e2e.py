@@ -5,6 +5,7 @@ Run with:
 """
 import json
 import os
+import shutil
 import subprocess
 import time
 from pathlib import Path
@@ -62,8 +63,9 @@ def _wait_stack_healthy() -> None:
 
 @pytest.fixture(scope="module")
 def compose_stack():
-    """Start from clean volumes with a short echo interval so outage/recovery completes quickly."""
+    """Start from clean databases with a short echo interval so outage/recovery completes quickly."""
     _run(["docker", "compose", "down", "-v"], check=False)
+    shutil.rmtree(ROOT / "data", ignore_errors=True)
     _run(
         ["docker", "compose", "up", "--build", "-d"],
         env={"ECHO_INTERVAL_SECONDS": "3", "ECHO_TIMEOUT_SECONDS": "2"},
@@ -72,6 +74,7 @@ def compose_stack():
     yield
     if os.environ.get("E2E_KEEP_DATA") != "1":
         _run(["docker", "compose", "down", "-v"], check=False)
+        shutil.rmtree(ROOT / "data", ignore_errors=True)
         _run(["docker", "compose", "up", "-d"])
         _wait_stack_healthy()
 

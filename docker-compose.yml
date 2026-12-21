@@ -31,7 +31,7 @@ services:
     ports:
       - "${CONTROLLER_PORT:-8000}:${CONTROLLER_PORT:-8000}"   # host:container
     volumes:
-      - controller-data:/data         # SQLite file survives container recreation
+      - ./data/controller:/data       # SQLite file lives on host at ./data/controller/controller.db
     networks:
       - netctl
 
@@ -52,7 +52,7 @@ services:
     <<: *device
     container_name: ap-001
     environment: {<<: *device-env, DEVICE_ID: AP-001}
-    volumes: [ap-001-data:/data]
+    volumes: [./data/ap-001:/data]
     networks:
       netctl: {ipv4_address: "${DEVICE_IP_BASE:-172.28.0}.11"}
 
@@ -60,7 +60,7 @@ services:
     <<: *device
     container_name: ap-002
     environment: {<<: *device-env, DEVICE_ID: AP-002}
-    volumes: [ap-002-data:/data]
+    volumes: [./data/ap-002:/data]
     networks:
       netctl: {ipv4_address: "${DEVICE_IP_BASE:-172.28.0}.12"}
 
@@ -68,7 +68,7 @@ services:
     <<: *device
     container_name: ap-003
     environment: {<<: *device-env, DEVICE_ID: AP-003}
-    volumes: [ap-003-data:/data]
+    volumes: [./data/ap-003:/data]
     networks:
       netctl: {ipv4_address: "${DEVICE_IP_BASE:-172.28.0}.13"}
 
@@ -76,7 +76,7 @@ services:
     <<: *device
     container_name: ap-004
     environment: {<<: *device-env, DEVICE_ID: AP-004}
-    volumes: [ap-004-data:/data]
+    volumes: [./data/ap-004:/data]
     networks:
       netctl: {ipv4_address: "${DEVICE_IP_BASE:-172.28.0}.14"}
 
@@ -84,17 +84,9 @@ services:
     <<: *device
     container_name: ap-005
     environment: {<<: *device-env, DEVICE_ID: AP-005}
-    volumes: [ap-005-data:/data]
+    volumes: [./data/ap-005:/data]
     networks:
       netctl: {ipv4_address: "${DEVICE_IP_BASE:-172.28.0}.15"}
-
-volumes:
-  controller-data:
-  ap-001-data:
-  ap-002-data:
-  ap-003-data:
-  ap-004-data:
-  ap-005-data:
 
 networks:
   netctl:

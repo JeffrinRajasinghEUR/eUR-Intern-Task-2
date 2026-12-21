@@ -80,7 +80,7 @@ Copy `.env.example` to `.env` if you want persistent overrides:
 | `DEVICE_IP_BASE` | `172.28.0` | Compose | Prefix for `.11`–`.15` device static IPs |
 | `FRONTEND_PORT` | `3000` | Frontend | Host port for nginx UI |
 | `CONTROLLER_PORT` | `8000` | Controller | FastAPI port |
-| `CONTROLLER_DB_PATH` | `/data/controller.db` | Controller | SQLite path (persisted on `controller-data`) |
+| `CONTROLLER_DB_PATH` | `/data/controller.db` | Controller | SQLite path (persisted at `./data/controller/controller.db`) |
 | `LOG_LEVEL` | `INFO` | All | Structured JSON log level |
 | `DEVICE_CLIENT` | `grpc` | Controller | `grpc` (real containers) or `fake` (dev/unit tests) |
 | `DEVICE_GRPC_PORT` | `50051` | Controller & Devices | gRPC server port |
@@ -88,7 +88,7 @@ Copy `.env.example` to `.env` if you want persistent overrides:
 | `ECHO_INTERVAL_SECONDS` | `60` | Controller | Interval between periodic health `Echo` cycles |
 | `ECHO_TIMEOUT_SECONDS` | `5` | Controller | Deadline per `Echo` RPC |
 | `OFFLINE_AFTER_FAILURES` | `2` | Controller | Consecutive failed `Echo` checks before marking `OFFLINE` |
-| `DEVICE_DB_PATH` | `/data/device.db` | Devices | Per-device SQLite path (own volume per container) |
+| `DEVICE_DB_PATH` | `/data/device.db` | Devices | Per-device SQLite path (persisted at `./data/ap-00X/device.db`) |
 
 ---
 
@@ -158,9 +158,9 @@ docker exec ap-002 python -c "import sqlite3;print(sqlite3.connect('/data/device
 docker exec ap-001 python -m app.probe 172.28.0.12 info
 docker exec ap-001 python -m app.probe 172.28.0.12 get
 
-# Stop vs full reset (including volumes)
-docker compose down                 # preserves SQLite data volumes
-docker compose down -v              # deletes all SQLite volumes (resets to pristine state)
+# Stop vs full reset (including local ./data SQLite files)
+docker compose down                 # preserves ./data/ SQLite files
+docker compose down -v && rm -rf data   # deletes all SQLite DBs (resets to pristine state)
 ```
 
 For a step-by-step live presentation script, see [docs/demo.md](docs/demo.md).
