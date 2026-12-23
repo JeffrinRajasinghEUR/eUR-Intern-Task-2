@@ -1,3 +1,5 @@
+Demo video link: https://www.image2url.com/r2/default/videos/1798023015321-7c155ccd-1a55-47cc-a02c-013ea47211ff.mp4
+
 # Network Device Controller and Monitoring Application
 
 A simplified cloud-managed WLAN controller built with **React**, **FastAPI**, **gRPC / Protocol Buffers**, **SQLite**, and **Docker Compose**. The controller manages five containerized simulated access points over gRPC, persists desired and applied states separately, monitors device health via periodic gRPC `Echo` checks, and automatically reconciles configuration drift or missed updates.
